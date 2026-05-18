@@ -1,129 +1,146 @@
-'use client';
+"use client";
 
-import { useState, useCallback } from 'react';
-import { convertToTajik } from '@/components/tajmon-core';
-import { 
-  FiArrowRight, 
-  FiCopy, 
-  FiCheck, 
-  FiTrash2, 
-  FiFileText, 
-  FiZap, 
-  FiTarget, 
-  FiShield,
+import { useState, useCallback, lazy, Suspense } from "react";
+import { convertToTajik } from "@/components/tajmon-core";
+import {
+  FiArrowRight,
+  FiCopy,
+  FiCheck,
+  FiTrash2,
+  FiFileText,
+  FiDownload,
   FiLoader,
   FiAlertCircle,
-  FiCheckCircle
-} from 'react-icons/fi';
+  FiCheckCircle,
+} from "react-icons/fi";
+
+// Ленивая загрузка компонента загрузки файлов
+const FileUploader = lazy(() => import("@/components/FileUploader"));
+
+type ToastType = {
+  show: boolean;
+  message: string;
+  type: "success" | "error";
+};
 
 export default function TajikConverter() {
-  const [input, setInput] = useState('');
-  const [output, setOutput] = useState('');
+  const [input, setInput] = useState("");
+  const [output, setOutput] = useState("");
   const [stats, setStats] = useState({ length: 0, changes: 0 });
   const [isLoading, setIsLoading] = useState(false);
   const [copied, setCopied] = useState(false);
-  const [toast, setToast] = useState<{ show: boolean; message: string; type: 'success' | 'error' }>({
+  const [toast, setToast] = useState<ToastType>({
     show: false,
-    message: '',
-    type: 'success'
+    message: "",
+    type: "success",
   });
 
-  const showToast = (message: string, type: 'success' | 'error' = 'success') => {
+  const showToast = (
+    message: string,
+    type: "success" | "error" = "success",
+  ) => {
     setToast({ show: true, message, type });
-    setTimeout(() => {
-      setToast({ show: false, message: '', type: 'success' });
-    }, 2500);
+    setTimeout(
+      () => setToast({ show: false, message: "", type: "success" }),
+      2500,
+    );
+  };
+
+  const handleFileLoad = (text: string, fileName: string) => {
+    setInput(text);
+    const result = convertToTajik(text);
+    setOutput(result);
+
+    let changes = 0;
+    for (let i = 0; i < text.length; i++) {
+      if (text[i] !== result[i]) changes++;
+    }
+    setStats({ length: result.length, changes });
   };
 
   const handleConvert = useCallback(async () => {
     if (!input.trim()) {
-      showToast('Лутфан матн ворид кунед!', 'error');
-      setOutput('');
-      setStats({ length: 0, changes: 0 });
+      showToast("Лутфан матн ворид кунед!", "error");
       return;
     }
 
     setIsLoading(true);
-    
-    await new Promise(resolve => setTimeout(resolve, 400));
-    
-    try {
-      const result = convertToTajik(input);
-      setOutput(result);
-      
-      let changes = 0;
-      for (let i = 0; i < input.length; i++) {
-        if (input[i] !== result[i]) changes++;
-      }
-      
-      setStats({
-        length: result.length,
-        changes
-      });
-      
-      showToast(`Табдил дода шуд! ${changes} тағйирот`, 'success');
-    } catch (error) {
-      showToast('Хатогӣ рух дод!', 'error');
-      console.error(error);
-    } finally {
-      setIsLoading(false);
+    await new Promise((resolve) => setTimeout(resolve, 200));
+
+    const result = convertToTajik(input);
+    setOutput(result);
+
+    let changes = 0;
+    for (let i = 0; i < input.length; i++) {
+      if (input[i] !== result[i]) changes++;
     }
+    setStats({ length: result.length, changes });
+
+    showToast(`Табдил дода шуд! ${changes} тағйирот`, "success");
+    setIsLoading(false);
   }, [input]);
 
   const handleCopy = async () => {
     if (!output) {
-      showToast('Натиҷа вуҷуд надорад!', 'error');
+      showToast("Натиҷа вуҷуд надорад!", "error");
       return;
     }
-    
-    try {
-      await navigator.clipboard.writeText(output);
-      setCopied(true);
-      showToast('Нусха гирифта шуд!', 'success');
-      setTimeout(() => setCopied(false), 2000);
-    } catch (err) {
-      showToast('Нусха гирифта нашуд!', 'error');
-    }
+    await navigator.clipboard.writeText(output);
+    setCopied(true);
+    showToast("Нусха гирифта шуд!", "success");
+    setTimeout(() => setCopied(false), 2000);
+  };
+
+  const handleDownload = () => {
+    if (!output) return;
+    const blob = new Blob([output], { type: "text/plain" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = `тоҷмон_${Date.now()}.txt`;
+    a.click();
+    URL.revokeObjectURL(url);
+    showToast("Файл боргирӣ шуд!", "success");
   };
 
   const handleClear = () => {
-    if (input || output) {
-      setInput('');
-      setOutput('');
-      setStats({ length: 0, changes: 0 });
-      showToast('Ҳама тоза шуд!', 'success');
-    }
+    setInput("");
+    setOutput("");
+    setStats({ length: 0, changes: 0 });
+    showToast("Ҳама тоза шуд!", "success");
   };
 
   const handleExample = () => {
-    const exampleText = "Салом чй хел хастед? Ман имруз ба мактаб рафтам. Дустам панч китоб хонд.";
-    setInput(exampleText);
-    showToast('Мисол илова шуд!', 'success');
+    setInput(
+      "Салом чй хел хастед? Ман имруз ба мактаб рафтам. Дустам панч китоб хонд.",
+    );
+    showToast("Мисол илова шуд!", "success");
   };
 
   return (
     <>
       <style jsx global>{`
-        @import url('https://fonts.googleapis.com/css2?family=Inter:opsz,wght@14..32,300;14..32,400;14..32,500;14..32,600;14..32,700;14..32,800&family=Fira+Code:wght@400;500;600&display=swap');
-        
+        @import url("https://fonts.googleapis.com/css2?family=Inter:opsz,wght@14..32,300;400;500;600;700;800&family=Fira+Code:wght@400;500;600&display=swap");
+
         * {
           margin: 0;
           padding: 0;
           box-sizing: border-box;
         }
-        
+
         body {
           background: linear-gradient(135deg, #f5f7fa 0%, #eef2f6 100%);
-          font-family: 'Inter', sans-serif;
+          font-family: "Inter", sans-serif;
           min-height: 100vh;
         }
       `}</style>
 
       <div className="min-h-screen flex items-center justify-center p-8">
-        {/* TOAST уведомление */}
         {toast.show && (
-          <div className={`toast-message ${toast.type === 'error' ? 'toast-error' : 'toast-success'}`}>
-            {toast.type === 'success' ? (
+          <div
+            className={`toast-message ${toast.type === "error" ? "toast-error" : "toast-success"}`}
+          >
+            {toast.type === "success" ? (
               <FiCheckCircle size={18} />
             ) : (
               <FiAlertCircle size={18} />
@@ -133,9 +150,8 @@ export default function TajikConverter() {
         )}
 
         <div className="container">
-          {/* HEADER */}
           <div className="header">
-            <div className="badge pt-2">
+            <div className="badge">
               <span className="badge-dot"></span>
               ТОҶМОН
             </div>
@@ -146,14 +162,19 @@ export default function TajikConverter() {
             <p className="subtitle">
               Русский кириллик → Тоҷикӣ (Қ, Ҷ, Ҳ, Ӯ, Ғ, Ӣ)
             </p>
-            <div className="stats-preview">
-              <span><FiZap size={14} /> Зуд</span>
-              <span><FiTarget size={14} /> Дақиқ</span>
-              <span><FiShield size={14} /> Бехатар</span>
-            </div>
           </div>
 
-          {/* INPUT SECTION */}
+            <Suspense
+            fallback={<div className="dropzone-loading">Загрузка...</div>}
+          >
+            <FileUploader
+              onFileLoad={handleFileLoad}
+              isLoading={isLoading}
+              setIsLoading={setIsLoading}
+              showToast={showToast}
+            />
+          </Suspense>
+
           <div className="card">
             <div className="card-header">
               <label className="label">
@@ -173,30 +194,26 @@ export default function TajikConverter() {
 
           {/* BUTTONS */}
           <div className="button-group">
-            <button 
-              className="btn btn-primary" 
+            <button
+              className="btn btn-primary"
               onClick={handleConvert}
               disabled={isLoading}
             >
               {isLoading ? (
                 <>
-                  <FiLoader className="spinner" size={18} />
-                  Табдил додан...
+                  <FiLoader className="spinner" size={18} /> Табдил додан...
                 </>
               ) : (
                 <>
-                  <FiArrowRight size={18} />
-                  Табдил додан
+                  <FiArrowRight size={18} /> Табдил додан
                 </>
               )}
             </button>
             <button className="btn btn-secondary" onClick={handleExample}>
-              <FiFileText size={16} />
-              Мисол
+              <FiFileText size={16} /> Мисол
             </button>
             <button className="btn btn-secondary" onClick={handleClear}>
-              <FiTrash2 size={16} />
-              Тоза
+              <FiTrash2 size={16} /> Тоза
             </button>
           </div>
 
@@ -205,28 +222,34 @@ export default function TajikConverter() {
             <div className="card result-card">
               <div className="card-header">
                 <label className="label">
-                  <FiCheckCircle size={16} />
-                  Натиҷа
+                  <FiCheckCircle size={16} /> Натиҷа
                 </label>
                 <div className="result-actions">
-                  <span className="stats-badge">
-                    {stats.changes} тағйирот
-                  </span>
-                  <span className="stats-badge">
-                    {stats.length} символ
-                  </span>
+                  <span className="stats-badge">{stats.changes} тағйирот</span>
+                  <span className="stats-badge">{stats.length} символ</span>
                 </div>
               </div>
               <div className="output-wrapper">
                 <pre className="output-text">{output}</pre>
-                <button className="copy-btn" onClick={handleCopy} title="Нусха гирифтан">
-                  {copied ? <FiCheck size={18} /> : <FiCopy size={18} />}
-                </button>
+                <div className="output-buttons">
+                  <button
+                    className="copy-btn"
+                    onClick={handleCopy}
+                    title="Нусха гирифтан"
+                  >
+                    {copied ? <FiCheck size={18} /> : <FiCopy size={18} />}
+                  </button>
+                  <button
+                    className="download-btn"
+                    onClick={handleDownload}
+                    title="Боргирӣ кардан"
+                  >
+                    <FiDownload size={18} />
+                  </button>
+                </div>
               </div>
             </div>
           )}
-
-          
         </div>
       </div>
 
@@ -237,7 +260,6 @@ export default function TajikConverter() {
           margin: 0 auto;
           animation: fadeIn 0.5s ease-out;
         }
-
         @keyframes fadeIn {
           from {
             opacity: 0;
@@ -249,7 +271,6 @@ export default function TajikConverter() {
           }
         }
 
-        /* TOAST */
         .toast-message {
           position: fixed;
           top: 30px;
@@ -265,8 +286,8 @@ export default function TajikConverter() {
           animation: slideIn 0.3s ease-out;
           backdrop-filter: blur(10px);
           box-shadow: 0 10px 25px -5px rgba(0, 0, 0, 0.1);
+          z-index: 1001;
         }
-
         @keyframes slideIn {
           from {
             transform: translateX(100%);
@@ -277,23 +298,29 @@ export default function TajikConverter() {
             opacity: 1;
           }
         }
-
         .toast-success {
           background: #10b981;
           color: white;
         }
-
         .toast-error {
           background: #ef4444;
           color: white;
         }
 
-        /* HEADER */
-        .header {
+        .dropzone-loading {
+          background: white;
+          border: 2px dashed #d1d5db;
+          border-radius: 20px;
+          padding: 40px;
           text-align: center;
-          margin-bottom: 48px;
+          margin-bottom: 24px;
+          color: #9ca3af;
         }
 
+        .header {
+          text-align: center;
+          margin-bottom: 32px;
+        }
         .badge {
           display: inline-flex;
           align-items: center;
@@ -307,7 +334,6 @@ export default function TajikConverter() {
           color: #059669;
           margin-bottom: 24px;
         }
-
         .badge-dot {
           width: 8px;
           height: 8px;
@@ -315,12 +341,15 @@ export default function TajikConverter() {
           border-radius: 50%;
           animation: pulse 2s infinite;
         }
-
         @keyframes pulse {
-          0%, 100% { opacity: 1; }
-          50% { opacity: 0.5; }
+          0%,
+          100% {
+            opacity: 1;
+          }
+          50% {
+            opacity: 0.5;
+          }
         }
-
         .title {
           font-size: 56px;
           font-weight: 800;
@@ -328,36 +357,17 @@ export default function TajikConverter() {
           color: #1f2937;
           margin-bottom: 16px;
         }
-
         .title-gradient {
           background: linear-gradient(135deg, #10b981 0%, #059669 100%);
           -webkit-background-clip: text;
           -webkit-text-fill-color: transparent;
           background-clip: text;
         }
-
         .subtitle {
           color: #6b7280;
           font-size: 16px;
-          margin-bottom: 24px;
         }
 
-        .stats-preview {
-          display: flex;
-          justify-content: center;
-          gap: 32px;
-          color: #9ca3af;
-          font-size: 13px;
-          font-weight: 500;
-        }
-
-        .stats-preview span {
-          display: flex;
-          align-items: center;
-          gap: 6px;
-        }
-
-        /* CARDS */
         .card {
           background: white;
           border: 1px solid #e5e7eb;
@@ -367,23 +377,19 @@ export default function TajikConverter() {
           transition: all 0.3s ease;
           box-shadow: 0 1px 3px rgba(0, 0, 0, 0.05);
         }
-
         .card:hover {
           border-color: #10b981;
           box-shadow: 0 4px 12px rgba(16, 185, 129, 0.1);
         }
-
         .result-card {
           animation: fadeIn 0.4s ease-out;
         }
-
         .card-header {
           display: flex;
           justify-content: space-between;
           align-items: center;
           margin-bottom: 16px;
         }
-
         .label {
           display: flex;
           align-items: center;
@@ -392,14 +398,12 @@ export default function TajikConverter() {
           font-weight: 600;
           color: #374151;
         }
-
         .char-count {
           font-size: 12px;
           color: #9ca3af;
           font-weight: 500;
         }
 
-        /* TEXTAREA */
         .textarea {
           width: 100%;
           padding: 16px;
@@ -407,30 +411,23 @@ export default function TajikConverter() {
           border: 1px solid #e5e7eb;
           border-radius: 12px;
           color: #1f2937;
-          font-family: 'Fira Code', monospace;
+          font-family: "Fira Code", monospace;
           font-size: 14px;
           line-height: 1.6;
           resize: vertical;
           transition: all 0.3s ease;
         }
-
         .textarea:focus {
           outline: none;
           border-color: #10b981;
           box-shadow: 0 0 0 3px rgba(16, 185, 129, 0.1);
         }
 
-        .textarea::placeholder {
-          color: #d1d5db;
-        }
-
-        /* BUTTONS */
         .button-group {
           display: flex;
           gap: 12px;
           margin-bottom: 32px;
         }
-
         .btn {
           display: inline-flex;
           align-items: center;
@@ -443,51 +440,44 @@ export default function TajikConverter() {
           transition: all 0.2s ease;
           border: none;
         }
-
         .btn-primary {
           background: linear-gradient(135deg, #10b981 0%, #059669 100%);
           color: white;
           flex: 1;
           justify-content: center;
         }
-
         .btn-primary:hover:not(:disabled) {
           transform: translateY(-2px);
           box-shadow: 0 10px 25px -5px rgba(16, 185, 129, 0.4);
         }
-
         .btn-primary:disabled {
           opacity: 0.6;
           cursor: not-allowed;
         }
-
         .btn-secondary {
           background: white;
           color: #374151;
           border: 1px solid #e5e7eb;
         }
-
         .btn-secondary:hover {
           background: #f9fafb;
           border-color: #d1d5db;
           transform: translateY(-1px);
         }
 
-        /* SPINNER */
         .spinner {
           animation: spin 0.6s linear infinite;
         }
-
         @keyframes spin {
-          to { transform: rotate(360deg); }
+          to {
+            transform: rotate(360deg);
+          }
         }
 
-        /* OUTPUT */
         .result-actions {
           display: flex;
           gap: 12px;
         }
-
         .stats-badge {
           background: rgba(16, 185, 129, 0.1);
           padding: 4px 10px;
@@ -500,24 +490,27 @@ export default function TajikConverter() {
         .output-wrapper {
           position: relative;
         }
-
         .output-text {
-          font-family: 'Fira Code', monospace;
+          font-family: "Fira Code", monospace;
           font-size: 14px;
           line-height: 1.8;
           color: #1f2937;
           background: #f9fafb;
-          padding: 20px;
+          padding: 20px 80px 20px 20px;
           border-radius: 12px;
           white-space: pre-wrap;
           word-break: break-word;
           border: 1px solid #e5e7eb;
         }
-
-        .copy-btn {
+        .output-buttons {
           position: absolute;
           top: 12px;
           right: 12px;
+          display: flex;
+          gap: 8px;
+        }
+        .copy-btn,
+        .download-btn {
           background: white;
           border: 1px solid #e5e7eb;
           color: #6b7280;
@@ -529,88 +522,80 @@ export default function TajikConverter() {
           align-items: center;
           justify-content: center;
         }
-
-        .copy-btn:hover {
+        .copy-btn:hover,
+        .download-btn:hover {
           background: #f3f4f6;
           border-color: #10b981;
           color: #10b981;
           transform: scale(1.05);
         }
 
-        /* FOOTER */
         .footer {
           margin-top: 48px;
           padding-top: 32px;
           border-top: 1px solid #e5e7eb;
         }
-
         .rule-grid {
           display: grid;
-          grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
+          grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
           gap: 12px;
-          margin-bottom: 32px;
+          margin-bottom: 24px;
         }
-
         .rule-item {
           display: flex;
           align-items: center;
           gap: 8px;
-          padding: 10px 16px;
+          padding: 8px 12px;
           background: white;
           border: 1px solid #e5e7eb;
           border-radius: 10px;
           font-size: 13px;
         }
-
         .rule-from {
           font-weight: 700;
           color: #ef4444;
           font-family: monospace;
           font-size: 16px;
         }
-
         .rule-arrow {
           color: #9ca3af;
         }
-
         .rule-to {
           font-weight: 700;
           color: #10b981;
           font-family: monospace;
           font-size: 16px;
         }
-
         .rule-example {
           color: #9ca3af;
           font-size: 11px;
         }
-
         .copyright {
           text-align: center;
           color: #9ca3af;
           font-size: 12px;
         }
 
-        /* Responsive */
         @media (max-width: 768px) {
           .container {
             padding: 0;
           }
-          
           .title {
             font-size: 36px;
           }
-          
           .button-group {
             flex-direction: column;
           }
-          
-          .stats-preview {
-            gap: 16px;
-          }
-          
           .rule-grid {
             grid-template-columns: 1fr;
+          }
+          .output-buttons {
+            position: static;
+            margin-top: 12px;
+            justify-content: flex-end;
+          }
+          .output-text {
+            padding: 16px;
           }
         }
       `}</style>
