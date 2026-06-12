@@ -162,9 +162,17 @@ export default function TajikConverter() {
             <p className="subtitle">
               Русский кириллик → Тоҷикӣ (Қ, Ҷ, Ҳ, Ӯ, Ғ, Ӣ)
             </p>
+            
+            {/* КНОПКА СКАЧИВАНИЯ APK */}
+            <div className="apk-download-container">
+              <a href="/tojmon.apk" download className="btn-apk">
+                <FiDownload size={16} />
+                Боргирии APK (Барои Android)
+              </a>
+            </div>
           </div>
 
-            <Suspense
+          <Suspense
             fallback={<div className="dropzone-loading">Загрузка...</div>}
           >
             <FileUploader
@@ -191,8 +199,6 @@ export default function TajikConverter() {
               rows={6}
             />
           </div>
-
-          {/* BUTTONS */}
           <div className="button-group">
             <button
               className="btn btn-primary"
@@ -366,6 +372,33 @@ export default function TajikConverter() {
         .subtitle {
           color: #6b7280;
           font-size: 16px;
+          margin-bottom: 16px;
+        }
+
+        /* СТИЛИ ДЛЯ КНОПКИ APK */
+        .apk-download-container {
+          display: flex;
+          justify-content: center;
+          margin-top: 14px;
+        }
+        .btn-apk {
+          display: inline-flex;
+          align-items: center;
+          gap: 8px;
+          background-color: #1f2937;
+          color: white;
+          padding: 8px 16px;
+          border-radius: 20px;
+          font-size: 13px;
+          font-weight: 600;
+          text-decoration: none;
+          transition: all 0.2s ease;
+          box-shadow: 0 2px 4px rgba(0, 0, 0, 0.05);
+        }
+        .btn-apk:hover {
+          background-color: #111827;
+          transform: translateY(-1px);
+          box-shadow: 0 4px 12px rgba(0, 0, 0, 0.15);
         }
 
         .card {
@@ -402,7 +435,7 @@ export default function TajikConverter() {
           font-size: 12px;
           color: #9ca3af;
           font-weight: 500;
-        }
+          }
 
         .textarea {
           width: 100%;

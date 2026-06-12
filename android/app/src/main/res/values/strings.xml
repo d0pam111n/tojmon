@@ -1,0 +1,7 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">Tojmon</string>
+    <string name="title_activity_main">Tojmon</string>
+    <string name="package_name">com.tojmon.app</string>
+    <string name="custom_url_scheme">com.tojmon.app</string>
+</resources>

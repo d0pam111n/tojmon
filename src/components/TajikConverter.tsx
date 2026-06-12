@@ -98,6 +98,7 @@ const TAJIK_DICT: Record<string, string> = {
   имруз: "имрӯз",
   дируз: "дирӯз",
   пагох: "пагоҳ",
+  text: "шаб",
   шаб: "шаб",
   субх: "субҳ",
   бегох: "бегоҳ",
@@ -108,6 +109,7 @@ const TAJIK_DICT: Record<string, string> = {
   замон: "замон",
   хозир: "ҳозир",
   дер: "дер",
+  barvakt: "барвақт",
   барвакт: "барвақт",
   пагохи: "пагоҳӣ",
   шабона: "шабона",
@@ -158,6 +160,7 @@ const TAJIK_DICT: Record<string, string> = {
   гул: "гул",
   дарахт: "дарахт",
   борон: "борон",
+  barf: "барф",
   барф: "барф",
   хуб: "хуб",
   бад: "бад",
@@ -200,6 +203,7 @@ const TAJIK_DICT: Record<string, string> = {
   зиёд: "зиёд",
   хеле: "хеле",
   боз: "боз",
+  хаnuз: "ҳануз",
   хануз: "ҳануз",
   дигар: "дигар",
   баъзан: "баъзан",
@@ -228,185 +232,37 @@ const TAJIK_DICT: Record<string, string> = {
   чанд: "чанд",
   чихел: "чӣхел",
   хон: "хон",
+  nav: "нав",
   нав: "нав",
 };
 
-
 const RUSSIAN_WORDS = new Set([
-  "что",
-  "чем",
-  "чего",
-  "чему",
-  "через",
-  "человек",
-  "часть",
-  "час",
-  "число",
-  "учит",
-  "учиться",
-  "ключ",
-  "луч",
-  "случай",
-  "улица",
-  "получить",
-  "ученик",
-  "учитель",
-  "ночь",
-  "ночью",
-  "дочь",
-  "речь",
-  "вещь",
-  "мочь",
-  "хорошо",
-  "хочу",
-  "хочет",
-  "ходит",
-  "ходить",
-  "уже",
-  "нужно",
-  "нужен",
-  "нужна",
-  "нужны",
-  "голос",
-  "город",
-  "горе",
-  "гора",
-  "глаза",
-  "ему",
-  "его",
-  "её",
-  "ей",
-  "их",
-  "им",
-  "меня",
-  "тебя",
-  "себя",
-  "при",
-  "про",
-  "для",
-  "под",
-  "над",
-  "без",
-  "об",
-  "обо",
-  "около",
-  "все",
-  "всё",
-  "всех",
-  "всем",
-  "всеми",
-  "есть",
-  "нет",
-  "да",
-  "как",
-  "так",
-  "вот",
-  "был",
-  "была",
-  "были",
-  "будет",
-  "будут",
-  "буду",
-  "будем",
-  "будете",
-  "один",
-  "одна",
-  "одно",
-  "много",
-  "мало",
-  "очень",
-  "совсем",
-  "этот",
-  "эта",
-  "это",
-  "эти",
-  "тот",
-  "та",
-  "те",
-  "который",
-  "которая",
-  "которое",
-  "которые",
-  "можно",
-  "нельзя",
-  "надо",
-  "можете",
-  "могу",
-  "могут",
-  "после",
-  "перед",
-  "между",
-  "через",
-  "вдоль",
-  "поперёк",
-  "потому",
-  "поэтому",
-  "однако",
-  "также",
-  "тоже",
-  "если",
-  "хотя",
-  "пока",
-  "когда",
-  "где",
-  "куда",
-  "откуда",
-  "сейчас",
-  "тогда",
-  "здесь",
-  "там",
-  "тут",
-  "туда",
-  "сюда",
-  "снова",
-  "опять",
-  "ещё",
-  "уже",
-  "вдруг",
-  "вообще",
-  "просто",
-  "думаю",
-  "думает",
-  "думать",
-  "говорю",
-  "говорит",
-  "говорить",
-  "знаю",
-  "знает",
-  "знать",
-  "вижу",
-  "видит",
-  "видеть",
-  "иду",
-  "идёт",
-  "идти",
-  "еду",
-  "едет",
-  "ехать",
-  "делаю",
-  "делает",
-  "делать",
-  "работаю",
-  "работает",
-  "работать",
-  "читаю",
-  "читает",
-  "читать",
-  "пишу",
-  "пишет",
-  "писать",
-  "живу",
-  "живёт",
-  "жить",
-  "люблю",
-  "любит",
-  "любить",
+  "что", "чем", "чего", "чему", "через", "человек", "часть", "час", "число",
+  "учит", "учиться", "ключ", "луч", "случай", "улица", "получить", "ученик",
+  "учитель", "ночь", "ночью", "дочь", "речь", "вещь", "мочь", "хорошо",
+  "хочу", "хочет", "ходит", "ходить", "уже", "нужно", "нужен", "нужна",
+  "нужны", "голос", "город", "горе", "гора", "глаза", "ему", "его", "её",
+  "ей", "их", "им", "меня", "тебя", "себя", "при", "про", "для", "под",
+  "над", "без", "об", "обо", "около", "все", "всё", "всех", "всем", "всеми",
+  "есть", "нет", "да", "как", "так", "вот", "был", "была", "были", "будет",
+  "будут", "буду", "будем", "будете", "один", "одна", "одно", "много",
+  "мало", "очень", "совсем", "этот", "эта", "это", "эти", "тот", "та", "те",
+  "который", "которая", "которое", "которые", "можно", "нельзя", "надо",
+  "можете", "могу", "могут", "после", "перед", "между", "через", "вдоль",
+  "поперёк", "потому", "поэтому", "однако", "также", "тоже", "если", "хотя",
+  "пока", "когда", "где", "куда", "откуда", "сейчас", "тогда", "здесь",
+  "там", "тут", "туда", "сюда", "снова", "опять", "ещё", "уже", "вдруг",
+  "вообще", "просто", "думаю", "думает", "думать", "говорю", "говорит",
+  "говорить", "знаю", "знает", "знать", "вижу", "видит", "видеть", "иду",
+  "идёт", "идти", "еду", "едет", "ехать", "делаю", "делает", "делать",
+  "работаю", "работает", "работать", "читаю", "читает", "читать", "пишу",
+  "пишет", "писать", "живу", "живёт", "жить", "люблю", "любит", "любить",
 ]);
 
 function looksRussian(w: string): boolean {
   if (RUSSIAN_WORDS.has(w)) return true;
   if (
-    /(?:ость|ский|ская|ское|ских|ение|ания|ации|ировать|овать|евать|ться|тся|ешь|ишь|ают|яют|ите|ем|им|ом|ой|ей|ую|юю|ым|их)$/.test(
+    /(?:ость|ский|ская|ское|ческих|ение|ания|ации|ировать|овать|евать|ться|тся|ешь|ишь|ают|яют|ите|ем|им|ом|ой|ей|ую|юю|ым|их)$/.test(
       w,
     )
   )
@@ -417,15 +273,7 @@ function looksRussian(w: string): boolean {
   return false;
 }
 
-// ─────────────────────────────────────────────────────────────────────────────
-// MORPHOLOGICAL SUFFIX ANALYSIS
-// Tajik nouns/adjectives/verbs take many suffixes.
-// We strip them, convert the stem, then reattach.
-// ─────────────────────────────────────────────────────────────────────────────
-
-// Ordered longest-first so we strip the right suffix
 const TAJIK_SUFFIXES: Array<{ suffix: string; keep: string }> = [
-  // Verb person endings
   { suffix: "идаам", keep: "ида" },
   { suffix: "идаат", keep: "ида" },
   { suffix: "идааст", keep: "ида" },
@@ -433,35 +281,25 @@ const TAJIK_SUFFIXES: Array<{ suffix: string; keep: string }> = [
   { suffix: "идаем", keep: "ида" },
   { suffix: "идаед", keep: "ида" },
   { suffix: "иданд", keep: "ида" },
-  // Plural / genitive
   { suffix: "хоям", keep: "хо" },
   { suffix: "хоят", keep: "хо" },
   { suffix: "хояш", keep: "хо" },
   { suffix: "хоро", keep: "хо" },
   { suffix: "хои", keep: "хо" },
   { suffix: "хоям", keep: "хо" },
-  // Common noun suffixes
   { suffix: "гон", keep: "гон" },
   { suffix: "он", keep: "он" },
   { suffix: "ён", keep: "ён" },
-  // Possessive / ezafe
   { suffix: "ашон", keep: "ашон" },
   { suffix: "атон", keep: "атон" },
   { suffix: "аман", keep: "аман" },
   { suffix: "аш", keep: "аш" },
   { suffix: "ат", keep: "ат" },
   { suffix: "ам", keep: "ам" },
-  // Object marker
   { suffix: "ро", keep: "ро" },
-  // Ezafe
   { suffix: "и", keep: "и" },
 ];
 
-/**
- * Try to match a word via morphological decomposition:
- * strip a suffix → look up stem in dict → convert stem → reattach suffix.
- * Returns converted word or null if no match found.
- */
 function morphLookup(lower: string): string | null {
   for (const { suffix, keep } of TAJIK_SUFFIXES) {
     if (lower.length <= suffix.length) continue;
@@ -476,29 +314,12 @@ function morphLookup(lower: string): string | null {
   return null;
 }
 
-// ─────────────────────────────────────────────────────────────────────────────
-// PHONOLOGICAL RULES (last resort for unknown words)
-// Applied only when no dictionary/morph match exists.
-// These are always safe — ч→ҷ and х→ҳ apply universally in Tajik.
-// ─────────────────────────────────────────────────────────────────────────────
-
 function applyPhonologicalRules(word: string): string {
   let w = word;
-  // ч → ҷ
   w = w.replace(/ч/g, "ҷ").replace(/Ч/g, "Ҷ");
-  // х → ҳ
   w = w.replace(/х/g, "ҳ").replace(/Х/g, "Ҳ");
   return w;
 }
-
-// ─────────────────────────────────────────────────────────────────────────────
-// MAIN PROCESSING PIPELINE
-// For every word:
-//   1. Russian passthrough
-//   2. Exact dictionary match
-//   3. Morphological decomposition (stem + suffix)
-//   4. Phonological rules fallback
-// ─────────────────────────────────────────────────────────────────────────────
 
 interface Token {
   original: string;
@@ -524,14 +345,12 @@ function restoreCase(original: string, converted: string): string {
 function processToken(part: string): Token {
   if (!part) return { original: "", result: "", changed: false, isPunct: true };
 
-  // Punctuation / whitespace
   if (/^[\s.,!?;:()"'\-–—\/\\«»\d]+$/.test(part)) {
     return { original: part, result: part, changed: false, isPunct: true };
   }
 
   const lower = part.toLowerCase();
 
-  // 1. Russian passthrough
   if (looksRussian(lower)) {
     return {
       original: part,
@@ -542,7 +361,6 @@ function processToken(part: string): Token {
     };
   }
 
-  // 2. Exact dictionary match
   if (TAJIK_DICT[lower] !== undefined) {
     const res = restoreCase(part, TAJIK_DICT[lower]);
     return {
@@ -554,7 +372,6 @@ function processToken(part: string): Token {
     };
   }
 
-  // 3. Morphological decomposition
   const morphResult = morphLookup(lower);
   if (morphResult !== null) {
     const res = restoreCase(part, morphResult);
@@ -567,7 +384,6 @@ function processToken(part: string): Token {
     };
   }
 
-  // 4. Phonological rules (ч→ҷ, х→ҳ always valid for Tajik)
   const phonoLower = applyPhonologicalRules(lower);
   const res = restoreCase(part, phonoLower);
   const method = res !== part ? "phono" : "pass";
@@ -584,7 +400,6 @@ function processText(input: string): Token[] {
   const parts = input.split(/(\s+|[.,!?;:()"'\-–—\/\\«»])/);
   return parts.map(processToken);
 }
-
 
 const EXAMPLE =
   "Ман дируз ба шахр рафтам. Дустам панч китоб хонд. Хафта баъд имтихон аст.";
@@ -627,6 +442,25 @@ const CheckIcon = ({ size = 14 }: { size?: number }) => (
       d="M3 8l3.5 3.5L13 5"
       stroke="currentColor"
       strokeWidth="1.4"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+    />
+  </svg>
+);
+
+// Иконка скачивания для APK кнопки
+const DownloadIcon = ({ size = 12 }: { size?: number }) => (
+  <svg
+    width={size}
+    height={size}
+    viewBox="0 0 16 16"
+    fill="none"
+    xmlns="http://www.w3.org/2000/svg"
+  >
+    <path
+      d="M8 2v9M4.5 7.5L8 11l3.5-3.5M2 13.5h12"
+      stroke="currentColor"
+      strokeWidth="1.3"
       strokeLinecap="round"
       strokeLinejoin="round"
     />
@@ -716,7 +550,16 @@ export default function TajikConverter() {
     <div className="tajmon-root">
       <div className="tajmon-container">
         <header className="tajmon-header">
-          <span className="tajmon-tag">Тоҷмон</span>
+          <div className="tajmon-header-top">
+            <span className="tajmon-tag">Тоҷмон</span>
+            
+            {/* КНОПКА СКАЧИВАНИЯ APK */}
+            <a href="/tojmon.apk" download className="tajmon-apk-btn">
+              <DownloadIcon />
+              Боргирии APK
+            </a>
+          </div>
+          
           <h1 className="tajmon-title">
             Русский кириллик
             <br />
@@ -877,6 +720,15 @@ export default function TajikConverter() {
         }
 
         .tajmon-header { display: flex; flex-direction: column; gap: 0.5rem; }
+        
+        /* Верхняя строка в шапке для тега и кнопки */
+        .tajmon-header-top {
+          display: flex;
+          justify-content: space-between;
+          align-items: center;
+          width: 100%;
+        }
+        
         .tajmon-tag {
           font-family: 'DM Mono', monospace;
           font-size: 10px;
@@ -884,6 +736,27 @@ export default function TajikConverter() {
           text-transform: uppercase;
           color: #b0ac9e;
         }
+        
+        /* Стиль для кнопки APK в тон проекта */
+        .tajmon-apk-btn {
+          display: inline-flex;
+          align-items: center;
+          gap: 6px;
+          font-family: 'DM Mono', monospace;
+          font-size: 11px;
+          color: #1c1b18;
+          text-decoration: none;
+          background: transparent;
+          border: 1px solid #e4e1d8;
+          border-radius: 4px;
+          padding: 0.35rem 0.75rem;
+          transition: all 0.12s ease;
+        }
+        .tajmon-apk-btn:hover {
+          border-color: #1c1b18;
+          background: #fff;
+        }
+
         .tajmon-title {
           font-family: 'Instrument Serif', Georgia, serif;
           font-size: clamp(30px, 7vw, 46px);
@@ -1027,9 +900,8 @@ export default function TajikConverter() {
           min-height: 5rem;
           white-space: pre-wrap;
           word-break: break-word;
-        }
+         }
 
-        /* colour-coded marks by conversion method */
         .tajmon-mark {
           border-radius: 2px;
           padding: 0 2px;
@@ -1040,7 +912,7 @@ export default function TajikConverter() {
         .tajmon-mark--morph { background: #e8f0fe; color: #3050a0; }
         .tajmon-mark--phono { background: #edf7ed; color: #3a7a3a; }
         .tajmon-mark--ai    { background: #f0e6ff; color: #5e30a0; }
-        /* stats row */
+        
         .tajmon-stats {
           display: flex;
           align-items: center;
