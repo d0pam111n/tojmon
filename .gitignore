@@ -39,3 +39,20 @@ yarn-error.log*
 # typescript
 *.tsbuildinfo
 next-env.d.ts
+
+# ml local artifacts
+/ml/.venv/
+/ml/raw/*
+!/ml/raw/.gitkeep
+/ml/data/*
+!/ml/data/.gitkeep
+/ml/outputs/
+/ml/banned_ips.json
+/ml/__pycache__/
+__pycache__/
+*.pyc
+/hf-release/
+/android/local.properties
+/android/keystore.properties
+/android/app/*.jks
+/android/app/*.keystore

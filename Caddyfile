@@ -1,0 +1,29 @@
+d0pam1n.runs-on.dev {
+	encode gzip zstd
+
+	# Reject banned IPs on every request (including static pages)
+	forward_auth 127.0.0.1:8000 {
+		uri /security/check
+	}
+
+	# Allowed backend API routes (NO rate limit on /api/convert-file)
+	@api_allowed path /api/health /api/convert /api/convert-file
+	handle @api_allowed {
+		uri strip_prefix /api
+		reverse_proxy 127.0.0.1:8000
+	}
+
+	# Allowed frontend routes & assets (web + APK)
+	@site_allowed path / /index.html /index.txt /_next/* /favicon.ico /logo.png /tojmon.apk /pdf.worker.min.mjs /404 /404.html /404/* /robots.txt /apple-touch-icon* /manifest.json /__next*
+	handle @site_allowed {
+		root * /home/kali/Desktop/tojmon/out
+		file_server
+	}
+
+	# Everything else (.env, .git, graphql, gql, config, wp-*, *.php, unknown /api/*)
+	# -> permanently bans sender IP in ml/banned_ips.json and returns 403 Forbidden
+	handle {
+		rewrite * /security/trap?path={uri}
+		reverse_proxy 127.0.0.1:8000
+	}
+}

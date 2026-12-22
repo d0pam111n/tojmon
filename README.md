@@ -1,36 +1,122 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# Tojmon
 
-## Getting Started
+Локальная ИИ-система для автоматического восстановления таджикской кириллицы (`ғ, ӣ, қ, ӯ, ҳ, ҷ`) в текстах, набранных в русской раскладке (`г→ғ`, `и→ӣ`, `к→қ`, `у→ӯ`, `х→ҳ`, `ч→ҷ`), с сохранением русских слов, имён, чисел, пунктуации и форматирования документов.
 
-First, run the development server:
+Работает на **собственной дообученной модели `google/gemma-3-270m`** без платных внешних API — через минималистичный веб-интерфейс (`RU / TJ`) и релизное Android-приложение (APK).
 
-```bash
-npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
+---
+
+## Возможности
+
+- **Восстановление таджикских букв по контексту** — различает таджикские и русские слова в одном тексте (`ғ, ӣ, қ, ӯ, ҳ, ҷ` и заглавные).
+- **Формат-сохраняющая обработка документов** — `.docx`, `.pptx`, `.pdf`, `.txt` (таблицы, стили и структура сохраняются; меняется только текст).
+- **Распознавание текста с фото (OCR)** — `.jpg`, `.jpeg`, `.png`, `.webp` обрабатываются на стороне клиента через `tesseract.js` с последующим восстановлением букв моделью.
+- **Строго двуязычный интерфейс** — переключатель `RU / TJ` без смешивания языков.
+- **Android-приложение** — подписанный release APK (`public/tojmon.apk`), подключённый к API по HTTPS.
+- **Защита backend** — `FastAPI` слушает только `127.0.0.1:8000`, `Caddy` обслуживает HTTPS (`d0pam1n.runs-on.dev`) и блокирует сканеры/ловушки (`/.env`, `/.git`, `/graphql`, `*.php` и неизвестные эндпоинты) с постоянным IP-баном.
+
+---
+
+## Качество модели (`ml/data/test_eval.jsonl`)
+
+*Базовые модели («до») проверены на первых 100 примерах (`textbook` + `book`), дообученные — на всех 238 отложенных примерах.*
+
+| Модель | Обучено примеров | Exact Match | Точность символов (`100 − CER`) | CER ↓ | Micro F1 ↑ | Macro F1 (6 букв) | Среднее (4 метрики)\* | Время теста |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|
+| Qwen2.5-3B-Instruct (до) | 0 | `0.00%` | `86.93%` | `13.07%` | `6.96%` | `6.68%` | `25.14%` | — |
+| Qwen2.5-3B-Instruct (QLoRA) | 5 120 | `47.90%` | `99.13%` | `0.87%` | `92.99%` | `90.72%` | `82.68%` | `713.3 с` |
+| Gemma-3-270M (до) | 0 | `0.00%` | `24.89%` | `75.11%` | `0.00%` | `0.00%` | `6.22%` | — |
+| Gemma-3-270M (full FT, срез) | 16 000 | `52.10%` | `99.23%` | `0.77%` | `93.38%` | `91.27%` | `83.99%` | `149.3 с` |
+| **Gemma-3-270M (full FT, продакшн)** | **259 628** | **`81.51%`** | **`99.78%`** | **`0.22%`** | **`97.91%`** | **`97.22%`** | **`94.10%`** | **`143.8 с`** |
+
+*\*Среднее по 4 метрикам = `(Exact Match + (100 − CER) + Micro F1 + Macro F1) / 4`. Без 10 русских `identity_ru` примеров точность полного совпадения у Gemma-3-270M составляет **`80.70%` (184/228)** при нулевом пересечении train/test.*
+
+### F1 по каждой букве (Gemma-3-270M, полная модель)
+
+| `ҳ` | `ҷ` | `қ` | `ғ` | `ӯ` | `ӣ` |
+|---:|---:|---:|---:|---:|---:|
+| **`99.5%`** | **`98.6%`** | **`98.3%`** | **`97.3%`** | **`96.8%`** | **`92.8%`** |
+
+### Точность по категориям
+
+| Категория | Qwen2.5-3B QLoRA | Gemma-3-270M (полная) |
+|---|---:|---:|
+| `textbook` | `38/80 (47.5%)` | **`74/80 (92.5%)`** |
+| `web` | `7/13 (53.8%)` | **`12/13 (92.3%)`** |
+| `poetry` | `3/15 (20.0%)` | **`12/15 (80.0%)`** |
+| `book` | `29/60 (48.3%)` | **`46/60 (76.7%)`** |
+| `mixed_ru_tj` | `5/10 (50.0%)` | **`7/10 (70.0%)`** |
+| `wiki` | `19/40 (47.5%)` | **`27/40 (67.5%)`** |
+| `classic` | `3/10 (30.0%)` | **`6/10 (60.0%)`** |
+| `identity_ru` | `10/10 (100.0%)` | **`10/10 (100.0%)`** |
+
+---
+
+## Архитектура и структура проекта
+
+```text
+tojmon/
+├── src/
+│   ├── app/                  # Next.js App Router (минималистичный UI, RU / TJ)
+│   ├── components/           # FileUploader (OCR + документы), вспомогательные модули
+│   └── lib/                  # i18n-словари (RU / TJ), diff-утилиты, тестовые примеры
+├── ml/
+│   ├── parse_raw.py          # Парсинг книг/учебников + декодеры старых кодировок
+│   ├── scrape_tajik_sites.py # Сбор чистых таджикских веб-текстов
+│   ├── build_dataset.py      # Очистка, фильтрация мусора и сборка корпуса
+│   ├── prepare_train.py      # Сбалансированная выборка и отложенный test_eval.jsonl
+│   ├── prepare_all.py        # Полный датасет train_all.jsonl (263 353 примера)
+│   ├── train_gemma.py        # Полное BF16 дообучение google/gemma-3-270m
+│   ├── eval_gemma.py         # Оценка Gemma (Exact Match, CER, F1 по буквам)
+│   ├── train_qlora.py        # Эксперимент QLoRA для Qwen2.5-3B-Instruct
+│   ├── eval_model.py         # Оценка Qwen2.5-3B
+│   ├── doc_converter.py      # Конвертация .docx, .pptx, .pdf, .txt с сохранением вёрстки
+│   └── server.py             # FastAPI-сервер (127.0.0.1:8000, прогрев GPU, защита IP)
+├── android/                  # Capacitor 8 проект для сборки release APK
+├── public/
+│   ├── tojmon.apk            # Собранный release APK
+│   └── pdf.worker.min.mjs    # Локальный worker PDF.js
+├── Caddyfile                 # HTTPS reverse proxy и allowlist для d0pam1n.runs-on.dev
+└── capacitor.config.ts       # Конфигурация Android-приложения
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+*Сырые PDF (`ml/raw/`), датасеты (`ml/data/`), веса моделей (`ml/outputs/`), ключи подписи APK (`android/keystore.properties`, `*.jks`) и список банов (`ml/banned_ips.json`) исключены из Git через `.gitignore`.*
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+---
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+## Локальный запуск
 
-## Learn More
+### 1. Backend (FastAPI + Gemma-3-270M)
 
-To learn more about Next.js, take a look at the following resources:
+Модель ожидается в `ml/outputs/gemma3-270m-full` (вес ~`544 MB`, резервная копия хранится в приватном репозитории Hugging Face `SaidAmirchik/tojmon` в подпапке `gemma/`).
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+```bash
+HF_HUB_OFFLINE=1 ml/.venv/bin/python -u ml/server.py
+```
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+Сервер запускается на `http://127.0.0.1:8000`, автоматически прогревает CUDA при старте (~`3–4 с`) и занимает менее `1 GB` VRAM.
 
-## Deploy on Vercel
+### 2. Frontend (Next.js)
 
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
+```bash
+pnpm install
+pnpm run dev
+```
 
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+Открой [http://localhost:3000](http://localhost:3000) — в режиме разработки сайт автоматически обращается к `http://127.0.0.1:8000`.
+
+### 3. Продакшн-сборка и HTTPS-прокси
+
+```bash
+pnpm run build
+caddy run --config Caddyfile
+```
+
+В продакшн-режиме Caddy проксирует только `/api/health`, `/api/convert`, `/api/convert-file` и статические файлы из `out/` через порты `80` и `443` (порт `8000` наружу не открывается).
+
+---
+
+## Ограничения
+
+- **Gemma-3-270M** — компактная узкоспециализированная модель (`268M` параметров), обученная строго на восстановление таджикской раскладки (`<текст>\n=>\n<исправленный_текст>`). Она **не предназначена** для свободного диалога на таджикском языке.
+- Наиболее сложная буква для модели — `ӣ` (F1 `92.8%`), особенно в редких словах и поэзии.

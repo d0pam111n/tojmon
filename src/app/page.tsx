@@ -1,637 +1,406 @@
 "use client";
 
-import { useState, useCallback, lazy, Suspense } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { FiCopy, FiCheck, FiDownload, FiArrowRight } from "react-icons/fi";
 import { convertToTajik } from "@/components/tajmon-core";
+import FileUploader from "@/components/FileUploader";
+import { UI_STRINGS, type Lang } from "@/lib/i18n";
 import {
-  FiArrowRight,
-  FiCopy,
-  FiCheck,
-  FiTrash2,
-  FiFileText,
-  FiDownload,
-  FiLoader,
-  FiAlertCircle,
-  FiCheckCircle,
-} from "react-icons/fi";
+  buildWordDiff,
+  countCharChanges,
+  TEST_EXAMPLES,
+} from "@/lib/tajik";
 
-// Ленивая загрузка компонента загрузки файлов
-const FileUploader = lazy(() => import("@/components/FileUploader"));
+const LANG_STORAGE_KEY = "tojmon_lang";
 
-type ToastType = {
-  show: boolean;
-  message: string;
-  type: "success" | "error";
-};
+function getApiBaseUrl(): string {
+  if (typeof window === "undefined") return "http://127.0.0.1:8000";
+  // Local Next.js dev server calls FastAPI directly on 127.0.0.1:8000.
+  // Behind Caddy / production domain, route through same-origin /api proxy.
+  if (
+    window.location.port === "3000" &&
+    (window.location.hostname === "localhost" ||
+      window.location.hostname === "127.0.0.1")
+  ) {
+    return "http://127.0.0.1:8000";
+  }
+  return "/api";
+}
 
-export default function TajikConverter() {
+export default function HomePage() {
+  const [lang, setLang] = useState<Lang>("ru");
   const [input, setInput] = useState("");
   const [output, setOutput] = useState("");
-  const [stats, setStats] = useState({ length: 0, changes: 0 });
+  const [showDiff, setShowDiff] = useState(true);
   const [isLoading, setIsLoading] = useState(false);
   const [copied, setCopied] = useState(false);
-  const [toast, setToast] = useState<ToastType>({
-    show: false,
-    message: "",
-    type: "success",
-  });
+  const [notice, setNotice] = useState<string | null>(null);
+  const [convertedFile, setConvertedFile] = useState<{
+    blob: Blob;
+    name: string;
+  } | null>(null);
+  const [apiBaseUrl, setApiBaseUrl] = useState("/api");
+  const exampleIndexRef = useRef(0);
 
-  const showToast = (
-    message: string,
-    type: "success" | "error" = "success",
-  ) => {
-    setToast({ show: true, message, type });
-    setTimeout(
-      () => setToast({ show: false, message: "", type: "success" }),
-      2500,
-    );
+  const t = UI_STRINGS[lang];
+
+  useEffect(() => {
+    setApiBaseUrl(getApiBaseUrl());
+  }, []);
+
+  useEffect(() => {
+    try {
+      const saved = localStorage.getItem(LANG_STORAGE_KEY);
+      if (saved === "ru" || saved === "tj") {
+        setLang(saved);
+      }
+    } catch {
+      // ignore storage errors
+    }
+  }, []);
+
+  useEffect(() => {
+    document.documentElement.lang = lang === "tj" ? "tg" : "ru";
+  }, [lang]);
+
+  const switchLang = (next: Lang) => {
+    setLang(next);
+    setNotice(null);
+    try {
+      localStorage.setItem(LANG_STORAGE_KEY, next);
+    } catch {
+      // ignore storage errors
+    }
   };
 
-  const handleFileLoad = (text: string, fileName: string) => {
-    setInput(text);
-    const result = convertToTajik(text);
-    setOutput(result);
+  const flashNotice = useCallback((msg: string) => {
+    setNotice(msg);
+    window.setTimeout(() => {
+      setNotice((prev) => (prev === msg ? null : prev));
+    }, 3200);
+  }, []);
 
-    let changes = 0;
-    for (let i = 0; i < text.length; i++) {
-      if (text[i] !== result[i]) changes++;
-    }
-    setStats({ length: result.length, changes });
+  const runConvert = useCallback(
+    async (text: string) => {
+      if (!text.trim()) {
+        flashNotice(t.emptyNotice);
+        return;
+      }
+
+      setIsLoading(true);
+      try {
+        const res = await fetch(`${getApiBaseUrl()}/convert`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ text }),
+        });
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        const data = (await res.json()) as { result?: string };
+        if (typeof data.result !== "string") {
+          throw new Error("invalid payload");
+        }
+        setOutput(data.result);
+      } catch {
+        setOutput(convertToTajik(text));
+        flashNotice(t.llmOfflineNotice);
+      } finally {
+        setIsLoading(false);
+      }
+    },
+    [flashNotice, t.emptyNotice, t.llmOfflineNotice],
+  );
+
+  const handleFileLoad = useCallback(
+    (text: string, fileName: string) => {
+      setConvertedFile(null);
+      setInput(text);
+      flashNotice(t.uploadLoaded(fileName));
+      void runConvert(text);
+    },
+    [flashNotice, runConvert, t],
+  );
+
+  const handleConvertedFile = useCallback(
+    (blob: Blob, outputName: string) => {
+      setConvertedFile({ blob, name: outputName });
+      flashNotice(t.fileReadyLabel(outputName));
+    },
+    [flashNotice, t],
+  );
+
+  const handleDownloadConverted = () => {
+    if (!convertedFile) return;
+    const url = URL.createObjectURL(convertedFile.blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = convertedFile.name;
+    a.click();
+    URL.revokeObjectURL(url);
   };
 
-  const handleConvert = useCallback(async () => {
-    if (!input.trim()) {
-      showToast("Лутфан матн ворид кунед!", "error");
-      return;
-    }
-
-    setIsLoading(true);
-    await new Promise((resolve) => setTimeout(resolve, 200));
-
-    const result = convertToTajik(input);
-    setOutput(result);
-
-    let changes = 0;
-    for (let i = 0; i < input.length; i++) {
-      if (input[i] !== result[i]) changes++;
-    }
-    setStats({ length: result.length, changes });
-
-    showToast(`Табдил дода шуд! ${changes} тағйирот`, "success");
-    setIsLoading(false);
-  }, [input]);
+  const handleExample = () => {
+    const example = TEST_EXAMPLES[exampleIndexRef.current % TEST_EXAMPLES.length];
+    exampleIndexRef.current += 1;
+    setInput(example);
+    void runConvert(example);
+  };
 
   const handleCopy = async () => {
-    if (!output) {
-      showToast("Натиҷа вуҷуд надорад!", "error");
-      return;
-    }
+    if (!output) return;
     await navigator.clipboard.writeText(output);
     setCopied(true);
-    showToast("Нусха гирифта шуд!", "success");
-    setTimeout(() => setCopied(false), 2000);
+    flashNotice(t.copiedNotice);
+    setTimeout(() => setCopied(false), 1800);
   };
 
   const handleDownload = () => {
     if (!output) return;
-    const blob = new Blob([output], { type: "text/plain" });
+    const blob = new Blob([output], { type: "text/plain;charset=utf-8" });
     const url = URL.createObjectURL(blob);
     const a = document.createElement("a");
     a.href = url;
-    a.download = `тоҷмон_${Date.now()}.txt`;
+    a.download = `tojmon_${Date.now()}.txt`;
     a.click();
     URL.revokeObjectURL(url);
-    showToast("Файл боргирӣ шуд!", "success");
   };
 
   const handleClear = () => {
     setInput("");
     setOutput("");
-    setStats({ length: 0, changes: 0 });
-    showToast("Ҳама тоза шуд!", "success");
+    setNotice(null);
   };
 
-  const handleExample = () => {
-    setInput(
-      "Салом чй хел хастед? Ман имруз ба мактаб рафтам. Дустам панч китоб хонд.",
-    );
-    showToast("Мисол илова шуд!", "success");
-  };
+  const diffTokens = useMemo(() => {
+    if (!output) return [];
+    return buildWordDiff(input, output);
+  }, [input, output]);
+
+  const charChanges = useMemo(
+    () => (output ? countCharChanges(input, output) : 0),
+    [input, output],
+  );
 
   return (
-    <>
-      <style jsx global>{`
-        @import url("https://fonts.googleapis.com/css2?family=Inter:opsz,wght@14..32,300;400;500;600;700;800&family=Fira+Code:wght@400;500;600&display=swap");
+    <div className="min-h-screen bg-white text-[#0a0a0a] flex flex-col">
+      <header className="border-b border-[#e5e5e5]">
+        <div className="mx-auto flex max-w-5xl items-center justify-between gap-4 px-5 py-4">
+          <span className="text-sm font-semibold tracking-tight uppercase">
+            {t.brand}
+          </span>
 
-        * {
-          margin: 0;
-          padding: 0;
-          box-sizing: border-box;
-        }
-
-        body {
-          background: linear-gradient(135deg, #f5f7fa 0%, #eef2f6 100%);
-          font-family: "Inter", sans-serif;
-          min-height: 100vh;
-        }
-      `}</style>
-
-      <div className="min-h-screen flex items-center justify-center p-8">
-        {toast.show && (
-          <div
-            className={`toast-message ${toast.type === "error" ? "toast-error" : "toast-success"}`}
-          >
-            {toast.type === "success" ? (
-              <FiCheckCircle size={18} />
-            ) : (
-              <FiAlertCircle size={18} />
-            )}
-            <span>{toast.message}</span>
-          </div>
-        )}
-
-        <div className="container">
-          <div className="header">
-            <div className="badge">
-              <span className="badge-dot"></span>
-              ТОҶМОН
-            </div>
-            <h1 className="title">
-              Табдилдиҳандаи
-              <span className="title-gradient"> матн</span>
-            </h1>
-            <p className="subtitle">
-              Русский кириллик → Тоҷикӣ (Қ, Ҷ, Ҳ, Ӯ, Ғ, Ӣ)
-            </p>
-            
-            {/* КНОПКА СКАЧИВАНИЯ APK */}
-            <div className="apk-download-container">
-              <a href="/tojmon.apk" download className="btn-apk">
-                <FiDownload size={16} />
-                Боргирии APK (Барои Android)
-              </a>
-            </div>
-          </div>
-
-          <Suspense
-            fallback={<div className="dropzone-loading">Загрузка...</div>}
-          >
-            <FileUploader
-              onFileLoad={handleFileLoad}
-              isLoading={isLoading}
-              setIsLoading={setIsLoading}
-              showToast={showToast}
-            />
-          </Suspense>
-
-          <div className="card">
-            <div className="card-header">
-              <label className="label">
-                <FiFileText size={16} />
-                Матни воридотӣ
-              </label>
-              <span className="char-count">{input.length} символ</span>
-            </div>
-            <textarea
-              className="textarea"
-              value={input}
-              onChange={(e) => setInput(e.target.value)}
-              placeholder="Матни худро дар ин ҷо нависед ё часпонед..."
-              rows={6}
-            />
-          </div>
-          <div className="button-group">
-            <button
-              className="btn btn-primary"
-              onClick={handleConvert}
-              disabled={isLoading}
+          <div className="flex items-center gap-3">
+            <div
+              className="flex border border-[#e5e5e5]"
+              role="group"
+              aria-label="Language"
             >
-              {isLoading ? (
-                <>
-                  <FiLoader className="spinner" size={18} /> Табдил додан...
-                </>
-              ) : (
-                <>
-                  <FiArrowRight size={18} /> Табдил додан
-                </>
-              )}
-            </button>
-            <button className="btn btn-secondary" onClick={handleExample}>
-              <FiFileText size={16} /> Мисол
-            </button>
-            <button className="btn btn-secondary" onClick={handleClear}>
-              <FiTrash2 size={16} /> Тоза
-            </button>
+              <button
+                type="button"
+                onClick={() => switchLang("ru")}
+                className={[
+                  "px-2.5 py-1 text-xs font-medium transition-colors cursor-pointer",
+                  lang === "ru"
+                    ? "bg-[#0a0a0a] text-white"
+                    : "text-[#666666] hover:text-[#0a0a0a]",
+                ].join(" ")}
+              >
+                RU
+              </button>
+              <button
+                type="button"
+                onClick={() => switchLang("tj")}
+                className={[
+                  "px-2.5 py-1 text-xs font-medium transition-colors cursor-pointer",
+                  lang === "tj"
+                    ? "bg-[#0a0a0a] text-white"
+                    : "text-[#666666] hover:text-[#0a0a0a]",
+                ].join(" ")}
+              >
+                TJ
+              </button>
+            </div>
+
+            <a
+              href="/tojmon.apk"
+              download
+              className="inline-flex items-center gap-1.5 border border-[#e5e5e5] px-2.5 py-1 text-xs text-[#0a0a0a] hover:border-[#0a0a0a] transition-colors"
+            >
+              <FiDownload size={12} />
+              {t.apk}
+            </a>
+          </div>
+        </div>
+      </header>
+
+      <main className="mx-auto w-full max-w-5xl flex-1 px-5 py-8 space-y-6">
+        <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-3">
+          <div>
+            <h1 className="text-2xl sm:text-3xl font-semibold tracking-tight">
+              {t.title}
+            </h1>
+            <p className="mt-1 text-sm text-[#666666]">{t.subtitle}</p>
           </div>
 
-          {/* OUTPUT SECTION */}
-          {output && (
-            <div className="card result-card">
-              <div className="card-header">
-                <label className="label">
-                  <FiCheckCircle size={16} /> Натиҷа
-                </label>
-                <div className="result-actions">
-                  <span className="stats-badge">{stats.changes} тағйирот</span>
-                  <span className="stats-badge">{stats.length} символ</span>
-                </div>
-              </div>
-              <div className="output-wrapper">
-                <pre className="output-text">{output}</pre>
-                <div className="output-buttons">
-                  <button
-                    className="copy-btn"
-                    onClick={handleCopy}
-                    title="Нусха гирифтан"
-                  >
-                    {copied ? <FiCheck size={18} /> : <FiCopy size={18} />}
-                  </button>
-                  <button
-                    className="download-btn"
-                    onClick={handleDownload}
-                    title="Боргирӣ кардан"
-                  >
-                    <FiDownload size={18} />
-                  </button>
-                </div>
-              </div>
+          {notice && (
+            <div className="border border-[#0a0a0a] bg-[#0a0a0a] px-3 py-1.5 text-xs text-white shrink-0">
+              {notice}
             </div>
           )}
         </div>
-      </div>
 
-      <style jsx>{`
-        .container {
-          max-width: 900px;
-          width: 100%;
-          margin: 0 auto;
-          animation: fadeIn 0.5s ease-out;
-        }
-        @keyframes fadeIn {
-          from {
-            opacity: 0;
-            transform: translateY(20px);
-          }
-          to {
-            opacity: 1;
-            transform: translateY(0);
-          }
-        }
+        <div className="space-y-4">
+          <FileUploader
+            strings={t}
+            apiBaseUrl={apiBaseUrl}
+            onTextLoad={handleFileLoad}
+            onConvertedFile={handleConvertedFile}
+            disabled={isLoading}
+            onError={flashNotice}
+          />
 
-        .toast-message {
-          position: fixed;
-          top: 30px;
-          right: 30px;
-          z-index: 1000;
-          display: flex;
-          align-items: center;
-          gap: 12px;
-          padding: 12px 20px;
-          border-radius: 12px;
-          font-weight: 500;
-          font-size: 14px;
-          animation: slideIn 0.3s ease-out;
-          backdrop-filter: blur(10px);
-          box-shadow: 0 10px 25px -5px rgba(0, 0, 0, 0.1);
-          z-index: 1001;
-        }
-        @keyframes slideIn {
-          from {
-            transform: translateX(100%);
-            opacity: 0;
-          }
-          to {
-            transform: translateX(0);
-            opacity: 1;
-          }
-        }
-        .toast-success {
-          background: #10b981;
-          color: white;
-        }
-        .toast-error {
-          background: #ef4444;
-          color: white;
-        }
+          {convertedFile && (
+            <div className="flex flex-wrap items-center justify-between gap-3 border border-[#0a0a0a] bg-[#f7f7f7] px-4 py-3 text-sm">
+              <span className="truncate font-medium text-[#0a0a0a]">
+                {t.fileReadyLabel(convertedFile.name)}
+              </span>
+              <button
+                type="button"
+                onClick={handleDownloadConverted}
+                className="inline-flex items-center gap-2 bg-[#0a0a0a] px-4 py-2 text-xs font-medium text-white hover:bg-[#262626] transition-colors cursor-pointer"
+              >
+                <FiDownload size={13} />
+                {t.fileDownloadBtn}
+              </button>
+            </div>
+          )}
 
-        .dropzone-loading {
-          background: white;
-          border: 2px dashed #d1d5db;
-          border-radius: 20px;
-          padding: 40px;
-          text-align: center;
-          margin-bottom: 24px;
-          color: #9ca3af;
-        }
+          <div className="grid grid-cols-1 md:grid-cols-2 border border-[#e5e5e5] divide-y md:divide-y-0 md:divide-x divide-[#e5e5e5]">
+            <section className="flex flex-col">
+              <div className="flex items-center justify-between border-b border-[#e5e5e5] px-4 py-2.5">
+                <span className="text-[11px] uppercase tracking-wider text-[#666666]">
+                  {t.inputLabel}
+                </span>
+                <span className="font-mono-ui text-[11px] text-[#999999]">
+                  {input.length} {t.charsUnit} · Ctrl+Enter
+                </span>
+              </div>
+              <textarea
+                value={input}
+                onChange={(e) => setInput(e.target.value)}
+                onKeyDown={(e) => {
+                  if (e.key === "Enter" && (e.ctrlKey || e.metaKey)) {
+                    void runConvert(input);
+                  }
+                }}
+                placeholder={t.inputPlaceholder}
+                rows={10}
+                className="w-full flex-1 resize-none bg-white p-4 text-[15px] leading-relaxed text-[#0a0a0a] placeholder:text-[#aaaaaa] focus:outline-none"
+              />
+            </section>
 
-        .header {
-          text-align: center;
-          margin-bottom: 32px;
-        }
-        .badge {
-          display: inline-flex;
-          align-items: center;
-          gap: 8px;
-          background: rgba(16, 185, 129, 0.1);
-          padding: 6px 16px;
-          border-radius: 100px;
-          font-size: 12px;
-          font-weight: 600;
-          letter-spacing: 1px;
-          color: #059669;
-          margin-bottom: 24px;
-        }
-        .badge-dot {
-          width: 8px;
-          height: 8px;
-          background: #10b981;
-          border-radius: 50%;
-          animation: pulse 2s infinite;
-        }
-        @keyframes pulse {
-          0%,
-          100% {
-            opacity: 1;
-          }
-          50% {
-            opacity: 0.5;
-          }
-        }
-        .title {
-          font-size: 56px;
-          font-weight: 800;
-          letter-spacing: -1px;
-          color: #1f2937;
-          margin-bottom: 16px;
-        }
-        .title-gradient {
-          background: linear-gradient(135deg, #10b981 0%, #059669 100%);
-          -webkit-background-clip: text;
-          -webkit-text-fill-color: transparent;
-          background-clip: text;
-        }
-        .subtitle {
-          color: #6b7280;
-          font-size: 16px;
-          margin-bottom: 16px;
-        }
+            <section className="flex flex-col bg-[#fafafa]">
+              <div className="flex items-center justify-between border-b border-[#e5e5e5] px-4 py-2.5">
+                <div className="flex items-center gap-3">
+                  <span className="text-[11px] uppercase tracking-wider text-[#666666]">
+                    {t.outputLabel}
+                  </span>
+                  {output && (
+                    <span className="font-mono-ui text-[11px] text-[#888888]">
+                      {charChanges} {t.changesUnit}
+                    </span>
+                  )}
+                </div>
 
-        /* СТИЛИ ДЛЯ КНОПКИ APK */
-        .apk-download-container {
-          display: flex;
-          justify-content: center;
-          margin-top: 14px;
-        }
-        .btn-apk {
-          display: inline-flex;
-          align-items: center;
-          gap: 8px;
-          background-color: #1f2937;
-          color: white;
-          padding: 8px 16px;
-          border-radius: 20px;
-          font-size: 13px;
-          font-weight: 600;
-          text-decoration: none;
-          transition: all 0.2s ease;
-          box-shadow: 0 2px 4px rgba(0, 0, 0, 0.05);
-        }
-        .btn-apk:hover {
-          background-color: #111827;
-          transform: translateY(-1px);
-          box-shadow: 0 4px 12px rgba(0, 0, 0, 0.15);
-        }
+                {output && (
+                  <div className="flex items-center gap-3">
+                    <button
+                      type="button"
+                      onClick={() => setShowDiff((d) => !d)}
+                      className={[
+                        "text-[11px] uppercase tracking-wider cursor-pointer",
+                        showDiff
+                          ? "text-[#0a0a0a] underline underline-offset-4"
+                          : "text-[#888888] hover:text-[#0a0a0a]",
+                      ].join(" ")}
+                    >
+                      {t.diffToggle}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => void handleCopy()}
+                      className="text-[#555555] hover:text-[#0a0a0a] cursor-pointer"
+                      aria-label={t.copyAria}
+                    >
+                      {copied ? <FiCheck size={14} /> : <FiCopy size={14} />}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={handleDownload}
+                      className="text-[#555555] hover:text-[#0a0a0a] cursor-pointer"
+                      aria-label={t.downloadAria}
+                    >
+                      <FiDownload size={14} />
+                    </button>
+                  </div>
+                )}
+              </div>
 
-        .card {
-          background: white;
-          border: 1px solid #e5e7eb;
-          border-radius: 16px;
-          padding: 24px;
-          margin-bottom: 24px;
-          transition: all 0.3s ease;
-          box-shadow: 0 1px 3px rgba(0, 0, 0, 0.05);
-        }
-        .card:hover {
-          border-color: #10b981;
-          box-shadow: 0 4px 12px rgba(16, 185, 129, 0.1);
-        }
-        .result-card {
-          animation: fadeIn 0.4s ease-out;
-        }
-        .card-header {
-          display: flex;
-          justify-content: space-between;
-          align-items: center;
-          margin-bottom: 16px;
-        }
-        .label {
-          display: flex;
-          align-items: center;
-          gap: 8px;
-          font-size: 14px;
-          font-weight: 600;
-          color: #374151;
-        }
-        .char-count {
-          font-size: 12px;
-          color: #9ca3af;
-          font-weight: 500;
-          }
+              <div className="flex-1 min-h-[248px] p-4 text-[15px] leading-relaxed whitespace-pre-wrap break-words text-[#0a0a0a]">
+                {!output ? (
+                  <span className="text-[#aaaaaa]">{t.outputPlaceholder}</span>
+                ) : showDiff ? (
+                  diffTokens.map((tok, i) =>
+                    tok.changed ? (
+                      <mark
+                        key={i}
+                        className="diff-mark"
+                        title={`${t.wasLabel}: ${tok.original}`}
+                      >
+                        {tok.result}
+                      </mark>
+                    ) : (
+                      <span key={i}>{tok.result}</span>
+                    ),
+                  )
+                ) : (
+                  output
+                )}
+              </div>
+            </section>
+          </div>
 
-        .textarea {
-          width: 100%;
-          padding: 16px;
-          background: #f9fafb;
-          border: 1px solid #e5e7eb;
-          border-radius: 12px;
-          color: #1f2937;
-          font-family: "Fira Code", monospace;
-          font-size: 14px;
-          line-height: 1.6;
-          resize: vertical;
-          transition: all 0.3s ease;
-        }
-        .textarea:focus {
-          outline: none;
-          border-color: #10b981;
-          box-shadow: 0 0 0 3px rgba(16, 185, 129, 0.1);
-        }
+          <div className="flex flex-wrap items-center gap-2">
+            <button
+              type="button"
+              onClick={() => void runConvert(input)}
+              disabled={isLoading || !input.trim()}
+              className="inline-flex items-center gap-2 bg-[#0a0a0a] px-5 py-2.5 text-sm font-medium text-white hover:bg-[#262626] disabled:opacity-40 transition-colors cursor-pointer"
+            >
+              {isLoading ? t.convertingBtn : t.convertBtn}
+              {!isLoading && <FiArrowRight size={14} />}
+            </button>
 
-        .button-group {
-          display: flex;
-          gap: 12px;
-          margin-bottom: 32px;
-        }
-        .btn {
-          display: inline-flex;
-          align-items: center;
-          gap: 8px;
-          padding: 10px 20px;
-          border-radius: 10px;
-          font-weight: 600;
-          font-size: 14px;
-          cursor: pointer;
-          transition: all 0.2s ease;
-          border: none;
-        }
-        .btn-primary {
-          background: linear-gradient(135deg, #10b981 0%, #059669 100%);
-          color: white;
-          flex: 1;
-          justify-content: center;
-        }
-        .btn-primary:hover:not(:disabled) {
-          transform: translateY(-2px);
-          box-shadow: 0 10px 25px -5px rgba(16, 185, 129, 0.4);
-        }
-        .btn-primary:disabled {
-          opacity: 0.6;
-          cursor: not-allowed;
-        }
-        .btn-secondary {
-          background: white;
-          color: #374151;
-          border: 1px solid #e5e7eb;
-        }
-        .btn-secondary:hover {
-          background: #f9fafb;
-          border-color: #d1d5db;
-          transform: translateY(-1px);
-        }
+            <button
+              type="button"
+              onClick={handleExample}
+              disabled={isLoading}
+              className="border border-[#e5e5e5] bg-white px-4 py-2.5 text-sm text-[#0a0a0a] hover:border-[#0a0a0a] disabled:opacity-40 transition-colors cursor-pointer"
+            >
+              {t.exampleBtn}
+            </button>
 
-        .spinner {
-          animation: spin 0.6s linear infinite;
-        }
-        @keyframes spin {
-          to {
-            transform: rotate(360deg);
-          }
-        }
-
-        .result-actions {
-          display: flex;
-          gap: 12px;
-        }
-        .stats-badge {
-          background: rgba(16, 185, 129, 0.1);
-          padding: 4px 10px;
-          border-radius: 8px;
-          font-size: 11px;
-          font-weight: 600;
-          color: #059669;
-        }
-
-        .output-wrapper {
-          position: relative;
-        }
-        .output-text {
-          font-family: "Fira Code", monospace;
-          font-size: 14px;
-          line-height: 1.8;
-          color: #1f2937;
-          background: #f9fafb;
-          padding: 20px 80px 20px 20px;
-          border-radius: 12px;
-          white-space: pre-wrap;
-          word-break: break-word;
-          border: 1px solid #e5e7eb;
-        }
-        .output-buttons {
-          position: absolute;
-          top: 12px;
-          right: 12px;
-          display: flex;
-          gap: 8px;
-        }
-        .copy-btn,
-        .download-btn {
-          background: white;
-          border: 1px solid #e5e7eb;
-          color: #6b7280;
-          padding: 8px;
-          border-radius: 8px;
-          cursor: pointer;
-          transition: all 0.2s ease;
-          display: flex;
-          align-items: center;
-          justify-content: center;
-        }
-        .copy-btn:hover,
-        .download-btn:hover {
-          background: #f3f4f6;
-          border-color: #10b981;
-          color: #10b981;
-          transform: scale(1.05);
-        }
-
-        .footer {
-          margin-top: 48px;
-          padding-top: 32px;
-          border-top: 1px solid #e5e7eb;
-        }
-        .rule-grid {
-          display: grid;
-          grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
-          gap: 12px;
-          margin-bottom: 24px;
-        }
-        .rule-item {
-          display: flex;
-          align-items: center;
-          gap: 8px;
-          padding: 8px 12px;
-          background: white;
-          border: 1px solid #e5e7eb;
-          border-radius: 10px;
-          font-size: 13px;
-        }
-        .rule-from {
-          font-weight: 700;
-          color: #ef4444;
-          font-family: monospace;
-          font-size: 16px;
-        }
-        .rule-arrow {
-          color: #9ca3af;
-        }
-        .rule-to {
-          font-weight: 700;
-          color: #10b981;
-          font-family: monospace;
-          font-size: 16px;
-        }
-        .rule-example {
-          color: #9ca3af;
-          font-size: 11px;
-        }
-        .copyright {
-          text-align: center;
-          color: #9ca3af;
-          font-size: 12px;
-        }
-
-        @media (max-width: 768px) {
-          .container {
-            padding: 0;
-          }
-          .title {
-            font-size: 36px;
-          }
-          .button-group {
-            flex-direction: column;
-          }
-          .rule-grid {
-            grid-template-columns: 1fr;
-          }
-          .output-buttons {
-            position: static;
-            margin-top: 12px;
-            justify-content: flex-end;
-          }
-          .output-text {
-            padding: 16px;
-          }
-        }
-      `}</style>
-    </>
+            {(input || output) && (
+              <button
+                type="button"
+                onClick={handleClear}
+                className="px-3 py-2.5 text-sm text-[#666666] hover:text-[#0a0a0a] transition-colors cursor-pointer"
+              >
+                {t.clearBtn}
+              </button>
+            )}
+          </div>
+        </div>
+      </main>
+    </div>
   );
 }

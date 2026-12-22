@@ -3,7 +3,7 @@ import "./globals.css";
 
 export const metadata: Metadata = {
   title: "Tojmon",
-  description: "Дохил кардани харфхои Ч К Х ва гайрахо",
+  description: "Восстановление таджикской раскладки (ғ, ӣ, қ, ӯ, ҳ, ҷ)",
 };
 
 export default function RootLayout({
@@ -12,11 +12,8 @@ export default function RootLayout({
   children: React.ReactNode;
 }>) {
   return (
-    <html
-      lang="en"
-      className={`h-full antialiased`}
-    >
-      <body className="min-h-full flex flex-col">{children}</body>
+    <html lang="ru" className="h-full antialiased">
+      <body className="min-h-full bg-white text-[#0a0a0a]">{children}</body>
     </html>
   );
 }
