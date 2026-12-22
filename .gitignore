@@ -52,6 +52,7 @@ next-env.d.ts
 __pycache__/
 *.pyc
 /hf-release/
+/contest-files/
 /android/local.properties
 /android/keystore.properties
 /android/app/*.jks
